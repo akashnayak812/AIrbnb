@@ -1,0 +1,147 @@
+<% layout("layouts/boilerPlate") %>
+
+<section class="container-fluid page-shell content-section confirmation-page">
+  <% if (created) { %>
+    <div class="success-banner">
+      <p class="eyebrow"><%= booking.payment && booking.payment.status === "paid" ? "Payment complete" : "Booking created" %></p>
+      <h1><%= booking.payment && booking.payment.status === "paid" ? "Your stay is reserved" : "Complete payment to confirm your stay" %></h1>
+      <p><%= booking.payment && booking.payment.status === "paid" ? "The payment is verified and the booking is confirmed." : "Finish the payment to confirm this reservation." %></p>
+    </div>
+  <% } %>
+
+  <div class="confirmation-grid">
+    <article class="confirmation-card">
+      <img src="<%= booking.listingSnapshot.image || getListingImage(booking.listing) %>" alt="<%= booking.listingSnapshot.title %>">
+      <div>
+        <p class="status-pill <%= booking.status %>"><%= booking.status %></p>
+        <h2><%= booking.listingSnapshot.title %></h2>
+        <p><%= booking.listingSnapshot.location %>, <%= booking.listingSnapshot.country %></p>
+        <div class="trip-facts">
+          <span><strong><%= formatDate(booking.dates.checkIn) %></strong> Check-in</span>
+          <span><strong><%= formatDate(booking.dates.checkOut) %></strong> Check-out</span>
+          <span><strong><%= pluralize(booking.guests, "guest") %></strong></span>
+          <span><strong><%= pluralize(booking.nights, "night") %></strong></span>
+        </div>
+      </div>
+    </article>
+
+    <aside class="price-card">
+      <h2>Price details</h2>
+      <div class="price-row">
+        <span><%= formatPrice(booking.listingSnapshot.price) %> x <%= booking.nights %> nights</span>
+        <strong><%= formatPrice(booking.amounts.subtotal) %></strong>
+      </div>
+      <div class="price-row">
+        <span>Cleaning fee</span>
+        <strong><%= formatPrice(booking.amounts.cleaningFee) %></strong>
+      </div>
+      <div class="price-row">
+        <span>Service fee</span>
+        <strong><%= formatPrice(booking.amounts.serviceFee) %></strong>
+      </div>
+      <div class="price-row total">
+        <span>Total</span>
+        <strong><%= formatPrice(booking.amounts.total) %></strong>
+      </div>
+
+      <div class="guest-card">
+        <h3>Guest</h3>
+        <p><%= booking.guest.name %></p>
+        <p><%= booking.guest.email %></p>
+        <% if (booking.guest.phone) { %>
+          <p><%= booking.guest.phone %></p>
+        <% } %>
+      </div>
+
+      <div class="guest-card">
+        <h3>Payment</h3>
+        <p><strong>Status:</strong> <%= booking.payment && booking.payment.status ? booking.payment.status : booking.status %></p>
+        <p><strong>Amount:</strong> <%= formatPrice(booking.amounts.total) %></p>
+        <% if (booking.payment && booking.payment.paidAt) { %>
+          <p><strong>Paid on:</strong> <%= formatDate(booking.payment.paidAt) %></p>
+        <% } %>
+      </div>
+
+      <div class="action-row">
+        <a class="btn btn-outline-dark" href="/trips">All trips</a>
+        <% if (booking.status !== "cancelled") { %>
+          <form action="/bookings/<%= booking._id %>/cancel?_method=PATCH" method="POST">
+            <button class="btn btn-danger-soft" type="submit">Cancel booking</button>
+          </form>
+        <% } %>
+      </div>
+
+      <% if (razorpayConfigured && booking.payment && booking.payment.status !== "paid" && booking.status !== "cancelled") { %>
+        <button
+          id="payNowBtn"
+          class="btn btn-brand w-100 mt-3"
+          type="button"
+          data-booking-id="<%= booking._id %>"
+          data-key-id="<%= razorpayKeyId %>"
+          data-booking-title="<%= booking.listingSnapshot.title %>"
+          data-booking-total="<%= booking.amounts.total %>"
+          data-booking-email="<%= booking.guest.email %>"
+          data-booking-name="<%= booking.guest.name %>"
+        >
+          Pay now with Razorpay
+        </button>
+        <p id="paymentStatusNote" class="booking-note mt-2">Your booking stays pending until payment is verified.</p>
+      <% } else if (!razorpayConfigured && booking.payment && booking.payment.status !== "paid" && booking.status !== "cancelled") { %>
+        <div class="booking-note mt-3">
+          <p><strong>Payment unavailable.</strong> The Razorpay keys are not configured on this server.</p>
+        </div>
+      <% } %>
+    </aside>
+  </div>
+</section>
+
+<section id="messages" class="container-fluid page-shell content-section">
+  <div class="section-title-row compact">
+    <div>
+      <p class="muted-label">Conversation</p>
+      <h2>Guest and host messages</h2>
+    </div>
+  </div>
+
+  <% if (messageError) { %>
+    <div class="alert alert-danger"><%= messageError %></div>
+  <% } %>
+
+  <div class="message-thread">
+    <% if (!bookingMessages || bookingMessages.length === 0) { %>
+      <div class="empty-inline">No messages yet. Send the first note to the host.</div>
+    <% } %>
+
+    <% (bookingMessages || []).forEach((message) => { %>
+      <article class="message-card <%= message.sender && message.sender.role ? message.sender.role : 'guest' %>">
+        <div class="message-card-top">
+          <strong><%= message.sender && message.sender.name ? message.sender.name : 'Guest' %></strong>
+          <span><%= message.sender && message.sender.role ? message.sender.role : 'guest' %></span>
+        </div>
+        <p><%= message.body %></p>
+        <small><%= formatDate(message.createdAt) %></small>
+      </article>
+    <% }) %>
+  </div>
+
+  <% if (booking.status !== "cancelled") { %>
+    <form class="message-form" action="/bookings/<%= booking._id %>/messages" method="POST">
+      <div class="field">
+        <label for="messageBody">Write a message</label>
+        <textarea id="messageBody" name="message[body]" rows="4" required><%= messageValues.body || '' %></textarea>
+      </div>
+      <button class="btn btn-brand" type="submit">Send message</button>
+    </form>
+  <% } else { %>
+    <div class="booking-note">
+      <p>This booking is cancelled, so new messages are disabled.</p>
+    </div>
+  <% } %>
+</section>
+
+<% if (razorpayConfigured && booking.payment && booking.payment.status !== "paid" && booking.status !== "cancelled") { %>
+  <% scripts = `
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <script type="module" src="/js/booking-payment.js"></script>
+  ` %>
+<% } %>

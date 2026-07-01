@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= typeof pageTitle !== "undefined" ? `${pageTitle} | StayFinder` : "StayFinder" %></title>
+  <link rel="stylesheet" href="/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <%- include("../includes/navbar") %>
+
+  <main>
+    <%- body %>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container-fluid page-shell footer-grid">
+      <p class="mb-0">&copy; <%= currentYear %> StayFinder</p>
+      <div class="footer-links">
+        <a href="/listings">Explore</a>
+        <a href="/wishlists">Saved</a>
+        <a href="/trips">Trips</a>
+        <a href="/host/dashboard">Host</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script type="module" src="/js/auth-nav.js"></script>
+  <script type="module" src="/js/auth-forms.js"></script>
+  <%- typeof scripts !== "undefined" ? scripts : "" %>
+</body>
+</html>

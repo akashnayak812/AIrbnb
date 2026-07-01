@@ -1,0 +1,108 @@
+<% layout("layouts/boilerPlate") %>
+
+<section class="search-band">
+  <div class="container-fluid page-shell">
+    <div class="search-header">
+      <div>
+        <p class="eyebrow">Find your next stay</p>
+        <h1 data-typing-text="Homes, cabins, villas, and city stays">Homes, cabins, villas, and city stays</h1>
+      </div>
+      <a class="btn btn-outline-dark" href="/listings/new">Become a host</a>
+    </div>
+
+    <form class="filter-panel" action="/listings" method="GET">
+      <div class="filter-field filter-wide">
+        <label for="q">What</label>
+        <input id="q" type="search" name="q" value="<%= filters.q || '' %>" placeholder="Beach house, cabin, villa">
+      </div>
+      <div class="filter-field">
+        <label for="destination">Where</label>
+        <input id="destination" type="search" name="destination" value="<%= filters.destination || '' %>" placeholder="City or country" list="countries-list">
+        <datalist id="countries-list">
+          <% countries.forEach((country) => { %>
+            <option value="<%= country %>"></option>
+          <% }) %>
+        </datalist>
+      </div>
+      <div class="filter-field">
+        <label for="guests">Guests</label>
+        <input id="guests" type="number" name="guests" min="1" value="<%= filters.guests || '' %>" placeholder="Any">
+      </div>
+      <div class="filter-field">
+        <label for="minPrice">Min price</label>
+        <input id="minPrice" type="number" name="minPrice" min="0" value="<%= filters.minPrice || '' %>" placeholder="0">
+      </div>
+      <div class="filter-field">
+        <label for="maxPrice">Max price</label>
+        <input id="maxPrice" type="number" name="maxPrice" min="0" value="<%= filters.maxPrice || '' %>" placeholder="Any">
+      </div>
+      <div class="filter-field">
+        <label for="sort">Sort</label>
+        <select id="sort" name="sort">
+          <% sortOptions.forEach((option) => { %>
+            <option value="<%= option.value %>" <%= (filters.sort || "recommended") === option.value ? "selected" : "" %>><%= option.label %></option>
+          <% }) %>
+        </select>
+      </div>
+      <button class="btn btn-brand filter-submit" type="submit">Search</button>
+    </form>
+
+    <div class="category-strip" aria-label="Categories">
+      <a class="category-pill <%= !filters.category ? 'active' : '' %>" href="<%= withQuery({ category: null }) %>">All</a>
+      <% categories.forEach((category) => { %>
+        <a class="category-pill <%= filters.category === category ? 'active' : '' %>" href="<%= withQuery({ category }) %>"><%= category %></a>
+      <% }) %>
+    </div>
+  </div>
+</section>
+
+<section class="container-fluid page-shell content-section">
+  <div class="section-title-row">
+    <div>
+      <p class="muted-label"><%= total %> <%= total === 1 ? "stay" : "stays" %> available</p>
+      <h2>Explore stays</h2>
+    </div>
+    <a href="/listings" class="text-link">Clear filters</a>
+  </div>
+
+  <% if (allListings.length === 0) { %>
+    <div class="empty-state">
+      <h3>No stays match those filters</h3>
+      <p>Try a wider destination, more flexible price range, or fewer guests.</p>
+      <a href="/listings" class="btn btn-brand">Reset search</a>
+    </div>
+  <% } else { %>
+    <div class="listing-grid">
+      <% allListings.forEach((listing) => { %>
+        <article class="stay-card">
+          <div class="stay-card-media">
+            <a href="/listings/<%= listing._id %>">
+              <img src="<%= getListingImage(listing) %>" alt="<%= listing.title %>">
+            </a>
+            <form action="/listings/<%= listing._id %>/save" method="POST" class="save-form">
+              <button class="save-button <%= isSaved(listing._id) ? 'saved' : '' %>" type="submit" aria-label="<%= isSaved(listing._id) ? 'Remove from saved stays' : 'Save stay' %>">
+                <%= isSaved(listing._id) ? "Saved" : "Save" %>
+              </button>
+            </form>
+            <span class="floating-badge"><%= listing.category || "Trending" %></span>
+          </div>
+          <div class="stay-card-body">
+            <div class="stay-card-top">
+              <h3><a href="/listings/<%= listing._id %>"><%= listing.title %></a></h3>
+              <span class="rating"><%= listing.rating ? Number(listing.rating).toFixed(1) : "New" %></span>
+            </div>
+            <p class="stay-location"><%= listing.location %>, <%= listing.country %></p>
+            <p class="stay-meta">
+              <%= listing.propertyType || "Entire home" %> ·
+              <%= pluralize(listing.guests || 2, "guest") %> ·
+              <%= pluralize(listing.bedrooms || 1, "bedroom") %>
+            </p>
+            <p class="price-line"><strong><%= formatPrice(listing.price) %></strong> night</p>
+          </div>
+        </article>
+      <% }) %>
+    </div>
+  <% } %>
+</section>
+
+<script type="module" src="/js/listings-index.js"></script>

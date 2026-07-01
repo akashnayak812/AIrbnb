@@ -1,0 +1,15 @@
+<% layout("layouts/boilerPlate") %>
+
+<section class="container-fluid page-shell form-page">
+  <div class="form-heading">
+    <p class="eyebrow">Host setup</p>
+    <h1>Edit listing</h1>
+    <p>Keep the stay details accurate for guests.</p>
+  </div>
+
+  <%- include("form", {
+    listing,
+    formAction: `/listings/${listing._id}?_method=PUT`,
+    submitLabel: "Save changes"
+  }) %>
+</section>

@@ -1,0 +1,109 @@
+<% layout("layouts/boilerPlate") %>
+
+<section class="container-fluid page-shell content-section account-page">
+  <div class="section-title-row">
+    <div>
+      <p class="muted-label">Account center</p>
+      <h1>Your dashboard</h1>
+    </div>
+    <a class="btn btn-outline-dark" href="/listings">Explore stays</a>
+  </div>
+
+  <div id="accountLoading" class="empty-inline">Loading your dashboard...</div>
+
+  <div id="accountSignedOut" class="empty-state" hidden>
+    <h2>Log in to see your dashboard</h2>
+    <p>Your trips, host places, bookings, and earnings appear here after you sign in.</p>
+    <a class="btn btn-brand" href="/login">Log in</a>
+  </div>
+
+  <div id="accountDashboard" hidden>
+    <div class="account-hero">
+      <div>
+        <p class="eyebrow">Signed in</p>
+        <h2 id="accountName">Your account</h2>
+        <p id="accountIdentity"></p>
+      </div>
+      <button id="accountLogoutBtn" class="btn btn-outline-dark" type="button">Log out</button>
+    </div>
+
+    <div class="account-tabs" role="tablist" aria-label="Dashboard views">
+      <button class="account-tab active" type="button" data-account-tab="tourist">Tourist</button>
+      <button class="account-tab" type="button" data-account-tab="host">Host</button>
+    </div>
+
+    <section id="touristPanel" class="account-panel">
+      <div class="stat-grid">
+        <article class="stat-card">
+          <span>Previous bookings</span>
+          <strong id="touristTotalBookings">0</strong>
+        </article>
+        <article class="stat-card">
+          <span>Active trips</span>
+          <strong id="touristActiveBookings">0</strong>
+        </article>
+        <article class="stat-card">
+          <span>Total spent</span>
+          <strong id="touristSpent">₹0</strong>
+        </article>
+      </div>
+
+      <div class="dashboard-panel">
+        <div class="section-title-row compact">
+          <div>
+            <p class="muted-label">Tourist</p>
+            <h2>Your bookings</h2>
+          </div>
+          <a class="text-link" href="/listings">Book another stay</a>
+        </div>
+        <div id="touristBookings" class="trip-list"></div>
+      </div>
+    </section>
+
+    <section id="hostPanel" class="account-panel" hidden>
+      <div class="stat-grid">
+        <article class="stat-card">
+          <span>Your places</span>
+          <strong id="hostListingCount">0</strong>
+        </article>
+        <article class="stat-card">
+          <span>Host bookings</span>
+          <strong id="hostBookingCount">0</strong>
+        </article>
+        <article class="stat-card">
+          <span>This month</span>
+          <strong id="hostMonthEarnings">₹0</strong>
+        </article>
+        <article class="stat-card">
+          <span>Total earnings</span>
+          <strong id="hostTotalEarnings">₹0</strong>
+        </article>
+      </div>
+
+      <div class="dashboard-grid">
+        <section class="dashboard-panel">
+          <div class="section-title-row compact">
+            <div>
+              <p class="muted-label">Host</p>
+              <h2>Your places</h2>
+            </div>
+            <a class="text-link" href="/listings/new">Add listing</a>
+          </div>
+          <div id="hostListings" class="host-list"></div>
+        </section>
+
+        <section class="dashboard-panel">
+          <div class="section-title-row compact">
+            <div>
+              <p class="muted-label">Reservations</p>
+              <h2>Bookings for your places</h2>
+            </div>
+          </div>
+          <div id="hostBookings" class="host-booking-list"></div>
+        </section>
+      </div>
+    </section>
+  </div>
+</section>
+
+<script type="module" src="/js/account-dashboard.js"></script>

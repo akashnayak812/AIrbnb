@@ -1,0 +1,69 @@
+<% layout("layouts/boilerPlate") %>
+
+<section class="auth-page">
+  <div class="container-fluid page-shell auth-layout">
+    <div class="auth-visual" aria-hidden="true">
+      <img src="https://images.unsplash.com/photo-1510798831971-661eb04b3739?q=80&w=1200&auto=format&fit=crop" alt="">
+    </div>
+
+    <div class="auth-panel">
+      <div class="auth-heading">
+        <p class="eyebrow">Welcome back</p>
+        <h1>Log in to StayFinder</h1>
+        <p>Use Google, email and password, or a mobile OTP to continue.</p>
+      </div>
+
+      <div id="authStatus" class="auth-status" hidden></div>
+
+      <button id="googleLoginBtn" class="btn btn-outline-dark auth-provider-btn" type="button">
+        Continue with Google
+      </button>
+
+      <div class="auth-divider"><span>or</span></div>
+
+      <form id="emailAuthForm" class="auth-form">
+        <div class="field">
+          <label for="authEmail">Email</label>
+          <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
+        </div>
+        <div class="field">
+          <label for="authPassword">Password</label>
+          <input id="authPassword" type="password" autocomplete="current-password" minlength="6" placeholder="At least 6 characters" required>
+        </div>
+        <div class="auth-actions">
+          <button id="emailLoginBtn" class="btn btn-brand" type="submit">Log in</button>
+          <button id="emailSignupBtn" class="btn btn-outline-dark" type="button">Create account</button>
+        </div>
+      </form>
+
+      <div class="auth-divider"><span>mobile OTP</span></div>
+
+      <form id="phoneAuthForm" class="auth-form">
+        <div class="field">
+          <label for="phoneNumber">Mobile number</label>
+          <input id="phoneNumber" type="tel" autocomplete="tel" placeholder="+91 98765 43210" required>
+        </div>
+        <div id="recaptcha-container" class="recaptcha-box"></div>
+        <button id="sendOtpBtn" class="btn btn-outline-dark" type="submit">Send OTP</button>
+      </form>
+
+      <form id="otpVerifyForm" class="auth-form otp-form" hidden>
+        <div class="field">
+          <label for="otpCode">Verification code</label>
+          <input id="otpCode" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6 digit code" required>
+        </div>
+        <button class="btn btn-brand" type="submit">Verify and continue</button>
+      </form>
+
+      <div id="signedInPanel" class="signed-in-panel" hidden>
+        <p class="mb-2">You are signed in as <strong id="signedInUser"></strong>.</p>
+        <div class="auth-actions">
+          <a class="btn btn-brand" href="/listings">Explore stays</a>
+          <button id="logoutBtn" class="btn btn-outline-dark" type="button">Log out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script type="module" src="/js/login.js"></script>

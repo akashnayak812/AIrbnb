@@ -1,0 +1,126 @@
+<%
+  const selectedAmenities = Array.isArray(listing.amenities) ? listing.amenities : [];
+  const selectedCategory = listing.category || "Trending";
+  const propertyTypes = ["Entire home", "Private room", "Hotel room", "Shared room"];
+%>
+
+<form class="listing-form" action="<%= formAction %>" method="POST">
+  <input id="listingHostUid" type="hidden" name="listing[host][uid]" value="<%= listing.host && listing.host.uid ? listing.host.uid : '' %>">
+  <input id="listingHostEmail" type="hidden" name="listing[host][email]" value="<%= listing.host && listing.host.email ? listing.host.email : '' %>">
+  <input id="listingHostPhone" type="hidden" name="listing[host][phone]" value="<%= listing.host && listing.host.phone ? listing.host.phone : '' %>">
+
+  <div class="form-card">
+    <div class="form-section-title">
+      <h2>Basics</h2>
+      <p>Name the stay and place it in the right category.</p>
+    </div>
+    <div class="form-grid">
+      <div class="field span-2">
+        <label for="title">Title</label>
+        <input id="title" type="text" name="listing[title]" value="<%= listing.title || '' %>" required>
+      </div>
+      <div class="field">
+        <label for="category">Category</label>
+        <select id="category" name="listing[category]">
+          <% categories.forEach((category) => { %>
+            <option value="<%= category %>" <%= selectedCategory === category ? "selected" : "" %>><%= category %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="propertyType">Property type</label>
+        <select id="propertyType" name="listing[propertyType]">
+          <% propertyTypes.forEach((type) => { %>
+            <option value="<%= type %>" <%= (listing.propertyType || "Entire home") === type ? "selected" : "" %>><%= type %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="location">City or area</label>
+        <input id="location" type="text" name="listing[location]" value="<%= listing.location || '' %>" required>
+      </div>
+      <div class="field">
+        <label for="country">Country</label>
+        <input id="country" type="text" name="listing[country]" value="<%= listing.country || '' %>" required>
+      </div>
+      <div class="field span-2">
+        <label for="image">Image URL</label>
+        <input id="image" type="url" name="listing[image]" value="<%= getListingImage(listing) %>">
+      </div>
+      <div class="field span-2">
+        <label for="description">Description</label>
+        <textarea id="description" name="listing[description]" rows="5"><%= listing.description || '' %></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="form-card">
+    <div class="form-section-title">
+      <h2>Capacity and pricing</h2>
+      <p>Set the nightly rate and guest limits.</p>
+    </div>
+    <div class="form-grid form-grid-5">
+      <div class="field">
+        <label for="price">Nightly price</label>
+        <input id="price" type="number" min="0" name="listing[price]" value="<%= listing.price || '' %>" required>
+      </div>
+      <div class="field">
+        <label for="guests">Guests</label>
+        <input id="guests" type="number" min="1" name="listing[guests]" value="<%= listing.guests || 2 %>" required>
+      </div>
+      <div class="field">
+        <label for="bedrooms">Bedrooms</label>
+        <input id="bedrooms" type="number" min="0" name="listing[bedrooms]" value="<%= listing.bedrooms || 1 %>">
+      </div>
+      <div class="field">
+        <label for="beds">Beds</label>
+        <input id="beds" type="number" min="0" name="listing[beds]" value="<%= listing.beds || 1 %>">
+      </div>
+      <div class="field">
+        <label for="baths">Baths</label>
+        <input id="baths" type="number" min="0" name="listing[baths]" value="<%= listing.baths || 1 %>">
+      </div>
+    </div>
+  </div>
+
+  <div class="form-card">
+    <div class="form-section-title">
+      <h2>Amenities</h2>
+      <p>Select what guests can expect.</p>
+    </div>
+    <div class="amenity-grid">
+      <% amenities.forEach((amenity) => { %>
+        <label class="check-tile">
+          <input type="checkbox" name="listing[amenities][]" value="<%= amenity %>" <%= selectedAmenities.includes(amenity) ? "checked" : "" %>>
+          <span><%= amenity %></span>
+        </label>
+      <% }) %>
+    </div>
+  </div>
+
+  <div class="form-card">
+    <div class="form-section-title">
+      <h2>Host and rules</h2>
+      <p>Add a host name, house rules, and cancellation notes.</p>
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="hostName">Host name</label>
+        <input id="hostName" type="text" name="listing[host][name]" value="<%= listing.host && listing.host.name ? listing.host.name : 'StayFinder Host' %>">
+      </div>
+      <div class="field">
+        <label for="cancellationPolicy">Cancellation policy</label>
+        <input id="cancellationPolicy" type="text" name="listing[cancellationPolicy]" value="<%= listing.cancellationPolicy || 'Free cancellation for 48 hours after booking.' %>">
+      </div>
+      <div class="field span-2">
+        <label for="houseRules">House rules</label>
+        <textarea id="houseRules" name="listing[houseRules]" rows="4"><%= listing.houseRules || 'Check in after 3:00 PM. Treat the home with care and respect quiet hours.' %></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <a class="btn btn-outline-dark" href="<%= listing._id ? `/listings/${listing._id}` : '/listings' %>">Cancel</a>
+    <button class="btn btn-brand" type="submit"><%= submitLabel %></button>
+  </div>
+</form>

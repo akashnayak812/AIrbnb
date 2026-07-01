@@ -1,0 +1,15 @@
+<% layout("layouts/boilerPlate") %>
+
+<section class="container-fluid page-shell form-page">
+  <div class="form-heading">
+    <p class="eyebrow">Host setup</p>
+    <h1>List your home</h1>
+    <p>Share the essentials guests need before they book.</p>
+  </div>
+
+  <%- include("form", {
+    listing,
+    formAction: "/listings",
+    submitLabel: "Publish listing"
+  }) %>
+</section>

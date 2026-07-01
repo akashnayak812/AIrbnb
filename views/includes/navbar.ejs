@@ -1,0 +1,45 @@
+<nav class="navbar navbar-expand-lg site-navbar">
+  <div class="container-fluid page-shell">
+    <a class="navbar-brand brand-mark" href="/listings">
+      <span class="brand-symbol"></span>
+      StayFinder
+    </a>
+
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse" id="mainNavbar">
+      <form class="nav-search mx-lg-auto" action="/listings" method="GET">
+        <input type="search" name="q" value="<%= typeof filters !== 'undefined' ? (filters.q || '') : '' %>" placeholder="Search destinations" aria-label="Search destinations">
+        <button type="submit">Search</button>
+      </form>
+
+      <ul class="navbar-nav ms-lg-auto align-items-lg-center gap-lg-2">
+        <li class="nav-item">
+          <a class="nav-link <%= currentPath === '/listings' ? 'active' : '' %>" href="/listings">Explore</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link <%= currentPath === '/wishlists' ? 'active' : '' %>" href="/wishlists">Saved</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link <%= currentPath === '/trips' ? 'active' : '' %>" href="/trips">Trips</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link <%= currentPath === '/host/dashboard' ? 'active' : '' %>" href="/host/dashboard">Host</a>
+        </li>
+        <% if (isAdmin) { %>
+          <li class="nav-item">
+            <a class="nav-link <%= currentPath === '/admin' ? 'active' : '' %>" href="/admin">Admin</a>
+          </li>
+        <% } %>
+        <li class="nav-item">
+          <a class="btn btn-brand btn-sm" href="/listings/new">List your home</a>
+        </li>
+        <li class="nav-item">
+          <a id="navAuthLink" class="nav-link <%= currentPath === '/account' || currentPath === '/login' ? 'active' : '' %>" href="/login">Log in</a>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>

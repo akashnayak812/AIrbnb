@@ -1,0 +1,42 @@
+<% layout("layouts/boilerPlate") %>
+
+<section class="container-fluid page-shell content-section">
+  <div class="section-title-row">
+    <div>
+      <p class="muted-label"><%= listings.length %> saved <%= listings.length === 1 ? "stay" : "stays" %></p>
+      <h1>Saved stays</h1>
+    </div>
+    <a href="/listings" class="btn btn-outline-dark">Explore more</a>
+  </div>
+
+  <% if (!listings.length) { %>
+    <div class="empty-state">
+      <h2>No saved stays yet</h2>
+      <p>Save places while browsing and they will appear here.</p>
+      <a href="/listings" class="btn btn-brand">Start exploring</a>
+    </div>
+  <% } else { %>
+    <div class="listing-grid">
+      <% listings.forEach((listing) => { %>
+        <article class="stay-card">
+          <div class="stay-card-media">
+            <a href="/listings/<%= listing._id %>">
+              <img src="<%= getListingImage(listing) %>" alt="<%= listing.title %>">
+            </a>
+            <form action="/listings/<%= listing._id %>/save" method="POST" class="save-form">
+              <button class="save-button saved" type="submit">Saved</button>
+            </form>
+          </div>
+          <div class="stay-card-body">
+            <div class="stay-card-top">
+              <h3><a href="/listings/<%= listing._id %>"><%= listing.title %></a></h3>
+              <span class="rating"><%= listing.rating ? Number(listing.rating).toFixed(1) : "New" %></span>
+            </div>
+            <p class="stay-location"><%= listing.location %>, <%= listing.country %></p>
+            <p class="price-line"><strong><%= formatPrice(listing.price) %></strong> night</p>
+          </div>
+        </article>
+      <% }) %>
+    </div>
+  <% } %>
+</section>

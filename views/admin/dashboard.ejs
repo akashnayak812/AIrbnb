@@ -1,0 +1,148 @@
+<% layout("layouts/boilerPlate") %>
+
+<section class="container-fluid page-shell content-section dashboard-page">
+  <div class="section-title-row">
+    <div>
+      <p class="muted-label">Admin center</p>
+      <h1>Moderation dashboard</h1>
+    </div>
+  </div>
+
+  <div class="stat-grid">
+    <article class="stat-card">
+      <span>Pending listings</span>
+      <strong><%= stats.pendingListings %></strong>
+    </article>
+    <article class="stat-card">
+      <span>Total listings</span>
+      <strong><%= stats.totalListings %></strong>
+    </article>
+    <article class="stat-card">
+      <span>Total bookings</span>
+      <strong><%= stats.totalBookings %></strong>
+    </article>
+    <article class="stat-card">
+      <span>Messages</span>
+      <strong><%= stats.totalMessages %></strong>
+    </article>
+  </div>
+
+  <div class="dashboard-grid">
+    <section class="dashboard-panel">
+      <div class="section-title-row compact">
+        <div>
+          <p class="muted-label">Moderation queue</p>
+          <h2>Pending listings</h2>
+        </div>
+      </div>
+
+      <% if (!pendingListings.length) { %>
+        <div class="empty-inline">No pending listings right now.</div>
+      <% } %>
+
+      <div class="host-list">
+        <% pendingListings.forEach((listing) => { %>
+          <article class="host-listing-row">
+            <img src="<%= getListingImage(listing) %>" alt="<%= listing.title %>">
+            <div>
+              <p class="status-pill <%= listing.approvalStatus %>"><%= listing.approvalStatus %></p>
+              <h3><a href="/listings/<%= listing._id %>"><%= listing.title %></a></h3>
+              <p><%= listing.location %>, <%= listing.country %> · Host <%= listing.host.name || 'StayFinder Host' %></p>
+              <% if (listing.moderation && listing.moderation.note) { %>
+                <p><%= listing.moderation.note %></p>
+              <% } %>
+            </div>
+            <form action="/admin/listings/<%= listing._id %>/moderate" method="POST" class="admin-card-actions">
+              <input type="hidden" name="moderation[note]" value="Reviewed from admin dashboard">
+              <button class="btn btn-brand btn-sm" type="submit" name="moderation[status]" value="approved">Approve</button>
+              <button class="btn btn-outline-dark btn-sm" type="submit" name="moderation[status]" value="rejected">Reject</button>
+            </form>
+          </article>
+        <% }) %>
+      </div>
+    </section>
+
+    <section class="dashboard-panel">
+      <div class="section-title-row compact">
+        <div>
+          <p class="muted-label">Activity</p>
+          <h2>Recent bookings</h2>
+        </div>
+      </div>
+
+      <div class="host-booking-list">
+        <% if (!recentBookings.length) { %>
+          <div class="empty-inline">No bookings yet.</div>
+        <% } %>
+
+        <% recentBookings.forEach((booking) => { %>
+          <article class="host-booking-row">
+            <div>
+              <p class="status-pill <%= booking.status %>"><%= booking.status %></p>
+              <h3><a href="/bookings/<%= booking._id %>"><%= booking.guest.name %></a></h3>
+              <p><%= booking.listingSnapshot.title %></p>
+              <p><%= formatDate(booking.dates.checkIn) %> to <%= formatDate(booking.dates.checkOut) %></p>
+            </div>
+            <div class="d-flex flex-column align-items-end gap-2">
+              <strong><%= formatPrice(booking.amounts.total) %></strong>
+              <% if (booking.status !== 'cancelled') { %>
+                <form action="/admin/bookings/<%= booking._id %>/cancel" method="POST">
+                  <button class="btn btn-danger-soft btn-sm" type="submit">Cancel</button>
+                </form>
+              <% } %>
+            </div>
+          </article>
+        <% }) %>
+      </div>
+    </section>
+
+    <section class="dashboard-panel">
+      <div class="section-title-row compact">
+        <div>
+          <p class="muted-label">Messages</p>
+          <h2>Recent conversations</h2>
+        </div>
+      </div>
+
+      <div class="host-booking-list">
+        <% if (!recentMessages.length) { %>
+          <div class="empty-inline">No guest-host messages yet.</div>
+        <% } %>
+
+        <% recentMessages.forEach((message) => { %>
+          <article class="host-booking-row">
+            <div>
+              <p class="status-pill"><%= message.sender.role %></p>
+              <h3><a href="/bookings/<%= message.booking._id %>#messages"><%= message.sender.name %></a></h3>
+              <p><%= message.body %></p>
+            </div>
+            <small><%= formatDate(message.createdAt) %></small>
+          </article>
+        <% }) %>
+      </div>
+    </section>
+
+    <section class="dashboard-panel">
+      <div class="section-title-row compact">
+        <div>
+          <p class="muted-label">Catalog</p>
+          <h2>Recent listings</h2>
+        </div>
+      </div>
+
+      <div class="host-list">
+        <% recentListings.forEach((listing) => { %>
+          <article class="host-listing-row">
+            <img src="<%= getListingImage(listing) %>" alt="<%= listing.title %>">
+            <div>
+              <p class="status-pill <%= listing.approvalStatus || 'approved' %>"><%= listing.approvalStatus || 'approved' %></p>
+              <h3><a href="/listings/<%= listing._id %>"><%= listing.title %></a></h3>
+              <p><%= listing.location %>, <%= listing.country %></p>
+            </div>
+            <a class="text-link" href="/listings/<%= listing._id %>">View</a>
+          </article>
+        <% }) %>
+      </div>
+    </section>
+  </div>
+</section>
