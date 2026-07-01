@@ -6,6 +6,10 @@
   <title><%= typeof pageTitle !== "undefined" ? `${pageTitle} | StayFinder` : "StayFinder" %></title>
   <link rel="stylesheet" href="/bootstrap/css/bootstrap.min.css">
   <link rel="stylesheet" href="/css/style.css">
+  <script id="stayfinder-config" type="application/json"><%- JSON.stringify(firebaseConfig || {}).replace(/</g, "\\u003c") %></script>
+  <script>
+    window.__STAYFINDER_CONFIG__ = JSON.parse(document.getElementById("stayfinder-config").textContent || "{}");
+  </script>
 </head>
 <body>
   <%- include("../includes/navbar") %>
