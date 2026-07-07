@@ -1,3 +1,4 @@
+process.env.MONGO_URI = "mongodb://127.0.0.1:27017/worldexpo_test";
 const request = require("supertest");
 const appModule = require("../app");
 const { app, main, Listing, Booking, Message, mongoose } = appModule;

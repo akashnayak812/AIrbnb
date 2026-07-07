@@ -9,6 +9,8 @@ const ejsMate = require("ejs-mate");
 const mongoose = require("mongoose");
 const multer = require("multer");
 const cloudinary = require("cloudinary").v2;
+const session = require("express-session");
+const { MongoStore } = require("connect-mongo");
 
 const Listing = require("./models/listing");
 const Booking = require("./models/booking");
@@ -93,6 +95,28 @@ app.set("views", path.join(__dirname, "public", "js", "views"));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json({ limit: "1mb" }));
 app.use(methodOverride("_method"));
+let resolveMongoClient;
+const mongoClientPromise = new Promise((resolve) => {
+  resolveMongoClient = resolve;
+});
+
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET || "stayFinderSecretKey",
+    resave: false,
+    saveUninitialized: false,
+    store: MongoStore.create({
+      clientPromise: mongoClientPromise,
+      collectionName: "sessions",
+    }),
+    cookie: {
+      secure: process.env.NODE_ENV === "production",
+      httpOnly: true,
+      maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
+      sameSite: "lax",
+    },
+  })
+);
 app.use(express.static(path.join(__dirname, "public")));
 app.use("/bootstrap", express.static(path.join(__dirname, "node_modules/bootstrap/dist")));
 
@@ -430,13 +454,24 @@ app.post(
       maxAge: 1000 * 60 * 60 * 24,
     });
 
+    req.session.currentUser = currentUser;
+
     res.json({ currentUser });
   })
 );
 
-app.delete("/auth/session", (req, res) => {
+app.delete("/auth/session", (req, res, next) => {
   res.clearCookie(SESSION_COOKIE_NAME, authCookieOptions());
-  res.json({ ok: true });
+  if (req.session) {
+    req.session.destroy((err) => {
+      if (err) {
+        return next(err);
+      }
+      res.json({ ok: true });
+    });
+  } else {
+    res.json({ ok: true });
+  }
 });
 
 function escapeRegExp(value) {
@@ -926,13 +961,21 @@ async function renderBookingShow(req, res, booking, extras = {}) {
 }
 
 app.use((req, res, next) => {
+  res.locals.currentUser = null;
+  res.locals.isAdmin = false;
+  req.currentUser = null;
+
+  if (req.session && req.session.currentUser) {
+    req.currentUser = req.session.currentUser;
+    res.locals.currentUser = req.session.currentUser;
+    res.locals.isAdmin = Boolean(req.currentUser && isAdminIdentity(req.currentUser));
+    return next();
+  }
+
   const cookies = parseCookies(req.headers.cookie || "");
   const idToken = cookies[SESSION_COOKIE_NAME];
 
-  req.currentUser = null;
-
   if (!idToken) {
-    res.locals.currentUser = null;
     return next();
   }
 
@@ -944,6 +987,10 @@ app.use((req, res, next) => {
 
       if (!currentUser) {
         res.clearCookie(SESSION_COOKIE_NAME, authCookieOptions());
+      } else {
+        if (req.session) {
+          req.session.currentUser = currentUser;
+        }
       }
 
       next();
@@ -1889,6 +1936,9 @@ app.use((err, req, res, next) => {
 
 async function main(uri = MONGO_URI) {
   await mongoose.connect(uri);
+  if (resolveMongoClient) {
+    resolveMongoClient(mongoose.connection.getClient());
+  }
 }
 
 if (require.main === module) {
@@ -1919,3 +1969,4 @@ module.exports = {
   Booking,
   Message,
 };
+// restart trigger 2
