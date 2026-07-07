@@ -420,7 +420,7 @@ app.post(
       throw createError(400, "Missing sign-in token");
     }
 
-    const currentUser = await verifyFirebaseIdToken(idToken);
+    const currentUser = await module.exports.verifyFirebaseIdToken(idToken);
     if (!currentUser) {
       throw createError(401, "Unable to verify sign-in");
     }
@@ -876,7 +876,7 @@ function recalculateListingRating(listing) {
 }
 
 async function renderListingShow(req, res, listing, extras = {}) {
-  await ensureListingHasGeocode(listing);
+  await module.exports.ensureListingHasGeocode(listing);
   const listingMapData = getListingMapData(listing);
   const [relatedListings, activeBookings] = await Promise.all([
     Listing.find(
@@ -936,11 +936,11 @@ app.use((req, res, next) => {
     return next();
   }
 
-  verifyFirebaseIdToken(idToken)
+  module.exports.verifyFirebaseIdToken(idToken)
     .then((currentUser) => {
       req.currentUser = currentUser;
       res.locals.currentUser = currentUser;
-        res.locals.isAdmin = Boolean(currentUser && isAdminIdentity(currentUser));
+      res.locals.isAdmin = Boolean(currentUser && isAdminIdentity(currentUser));
 
       if (!currentUser) {
         res.clearCookie(SESSION_COOKIE_NAME, authCookieOptions());
@@ -972,6 +972,7 @@ app.use((req, res, next) => {
   res.locals.currentYear = new Date().getFullYear();
   res.locals.getListingImage = getListingImage;
   res.locals.isSaved = (id) => savedIds.includes(String(id));
+  res.locals.canManageListing = (listing) => canManageListing(listing, req.currentUser || res.locals.currentUser);
   res.locals.formatPrice = (value) =>
     new Intl.NumberFormat("en-IN", {
       style: "currency",
@@ -981,10 +982,10 @@ app.use((req, res, next) => {
   res.locals.formatDate = (value) =>
     value
       ? new Intl.DateTimeFormat("en-IN", {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        }).format(new Date(value))
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }).format(new Date(value))
       : "";
   res.locals.pluralize = (count, singular, plural = `${singular}s`) =>
     `${count} ${Number(count) === 1 ? singular : plural}`;
@@ -1004,6 +1005,10 @@ app.use((req, res, next) => {
   };
 
   next();
+});
+
+app.get("/_health", (req, res) => {
+  res.status(200).json({ status: "OK", uptime: process.uptime() });
 });
 
 app.get("/", (req, res) => {
@@ -1125,8 +1130,8 @@ app.post(
   asyncHandler(async (req, res) => {
     const currentUser = req.currentUser || res.locals.currentUser || {};
     const listingData = normalizeListingPayload(req.body.listing);
-    await enrichListingWithGeocode(listingData);
-    const uploadResult = await uploadListingImage(req.file);
+    await module.exports.enrichListingWithGeocode(listingData);
+    const uploadResult = await module.exports.uploadListingImage(req.file);
 
     if (uploadResult?.secure_url) {
       listingData.image = uploadResult.secure_url;
@@ -1258,8 +1263,8 @@ app.put(
     }
 
     const listingData = normalizeListingPayload(req.body.listing);
-    await enrichListingWithGeocode(listingData);
-    const uploadResult = await uploadListingImage(req.file);
+    await module.exports.enrichListingWithGeocode(listingData);
+    const uploadResult = await module.exports.uploadListingImage(req.file);
 
     if (uploadResult?.secure_url) {
       listingData.image = uploadResult.secure_url;
@@ -1476,7 +1481,7 @@ app.post(
       throw createError(409, "Wait for host approval before making payment");
     }
 
-    const order = await createRazorpayOrder(booking);
+    const order = await module.exports.createRazorpayOrder(booking);
 
     booking.payment = {
       ...(booking.payment?.toObject ? booking.payment.toObject() : booking.payment || {}),
@@ -1537,7 +1542,7 @@ app.post(
       throw createError(400, "Missing payment verification details");
     }
 
-    if (!verifyRazorpaySignature(paymentInput.orderId, paymentInput.paymentId, paymentInput.signature)) {
+    if (!module.exports.verifyRazorpaySignature(paymentInput.orderId, paymentInput.paymentId, paymentInput.signature)) {
       booking.payment = {
         ...(booking.payment?.toObject ? booking.payment.toObject() : booking.payment || {}),
         status: "failed",
@@ -1882,18 +1887,35 @@ app.use((err, req, res, next) => {
   });
 });
 
-async function main() {
-  await mongoose.connect(MONGO_URI);
+async function main(uri = MONGO_URI) {
+  await mongoose.connect(uri);
 }
 
-main()
-  .then(() => {
-    console.log("MongoDB connection established successfully");
-    app.listen(port, () => {
-      console.log(`Server is running on port ${port}`);
+if (require.main === module) {
+  main()
+    .then(() => {
+      console.log("MongoDB connection established successfully");
+      app.listen(port, () => {
+        console.log(`Server is running on port ${port}`);
+      });
+    })
+    .catch((err) => {
+      console.error("Error connecting to MongoDB:", err);
+      process.exit(1);
     });
-  })
-  .catch((err) => {
-    console.error("Error connecting to MongoDB:", err);
-    process.exit(1);
-  });
+}
+
+module.exports = {
+  app,
+  main,
+  verifyFirebaseIdToken,
+  enrichListingWithGeocode,
+  uploadListingImage,
+  createRazorpayOrder,
+  verifyRazorpaySignature,
+  ensureListingHasGeocode,
+  mongoose,
+  Listing,
+  Booking,
+  Message,
+};

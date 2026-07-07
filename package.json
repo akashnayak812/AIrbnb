@@ -2,11 +2,11 @@
   "name": "airbnb",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "app.js",
   "scripts": {
     "start": "node app.js",
     "seed": "node init/index.js",
-    "test": "node --check app.js"
+    "test": "jest"
   },
   "keywords": [],
   "author": "",
@@ -22,5 +22,9 @@
     "method-override": "^3.0.0",
     "mongoose": "^9.6.3",
     "multer": "^2.2.0"
+  },
+  "devDependencies": {
+    "jest": "^30.4.2",
+    "supertest": "^7.2.2"
   }
 }

@@ -1,318 +1,400 @@
 <% layout("layouts/boilerPlate") %>
-<%
-  const host = listing.host || {};
-  const listingAmenities = Array.isArray(listing.amenities) && listing.amenities.length ? listing.amenities : ["Wifi", "Kitchen", "Self check-in"];
-  const listingReviews = Array.isArray(listing.reviews) ? listing.reviews : [];
-  const selectedReviewRating = Number(reviewValues.rating || 5);
-%>
+  <% const host=listing.host || {}; const listingAmenities=Array.isArray(listing.amenities) && listing.amenities.length
+    ? listing.amenities : ["Wifi", "Kitchen" , "Self check-in" ]; const listingReviews=Array.isArray(listing.reviews) ?
+    listing.reviews : []; const selectedReviewRating=Number(reviewValues.rating || 5); %>
 
-<section class="container-fluid page-shell detail-page">
-  <div class="detail-heading">
-    <div>
-      <p class="eyebrow"><%= listing.category || "Stay" %></p>
-      <h1><%= listing.title %></h1>
-      <p class="detail-subtitle">
-        <span><%= listing.rating ? Number(listing.rating).toFixed(1) : "New" %></span>
-        <span><%= pluralize(listing.reviewCount || listingReviews.length, "review") %></span>
-        <span><%= listing.location %>, <%= listing.country %></span>
-      </p>
-    </div>
-    <div class="detail-actions">
-      <form action="/listings/<%= listing._id %>/save" method="POST">
-        <button class="btn btn-outline-dark" type="submit"><%= isSaved(listing._id) ? "Saved" : "Save" %></button>
-      </form>
-      <a class="btn btn-outline-dark" href="/listings/<%= listing._id %>/edit">Edit</a>
-      <form action="/listings/<%= listing._id %>?_method=DELETE" method="POST" onsubmit="return confirm('Delete this listing?');">
-        <button class="btn btn-danger-soft" type="submit">Delete</button>
-      </form>
-    </div>
-  </div>
-
-  <% if ((listing.approvalStatus || 'approved') !== 'approved') { %>
-    <div class="alert alert-warning">
-      <strong><%= listing.approvalStatus %> review.</strong>
-      This listing is not live in search results until an admin approves it.
-    </div>
-  <% } %>
-
-  <div class="photo-layout">
-    <img class="main-photo" src="<%= getListingImage(listing) %>" alt="<%= listing.title %>">
-    <div class="photo-info-panel">
-      <span class="floating-badge"><%= listing.propertyType || "Entire home" %></span>
-      <h2><%= formatPrice(listing.price) %> night</h2>
-      <p><%= pluralize(listing.guests || 2, "guest") %> · <%= pluralize(listing.bedrooms || 1, "bedroom") %> · <%= pluralize(listing.beds || 1, "bed") %> · <%= pluralize(listing.baths || 1, "bath") %></p>
-    </div>
-  </div>
-
-  <div class="detail-grid">
-    <div class="detail-main">
-      <section class="detail-section host-row">
+    <section class="container-fluid page-shell detail-page">
+      <div class="detail-heading">
         <div>
-          <h2>Hosted by <%= host.name || "StayFinder Host" %></h2>
-          <p><%= host.yearsHosting || 3 %> years hosting · <%= host.responseRate || 96 %>% response rate</p>
+          <p class="eyebrow">
+            <%= listing.category || "Stay" %>
+          </p>
+          <h1>
+            <%= listing.title %>
+          </h1>
+          <p class="detail-subtitle">
+            <span>
+              <%= listing.rating ? Number(listing.rating).toFixed(1) : "New" %>
+            </span>
+            <span>
+              <%= pluralize(listing.reviewCount || listingReviews.length, "review" ) %>
+            </span>
+            <span>
+              <%= listing.location %>, <%= listing.country %>
+            </span>
+          </p>
         </div>
-        <div class="host-avatar"><%= (host.name || "S").charAt(0).toUpperCase() %></div>
-      </section>
-
-      <section class="detail-section">
-        <h2>About this stay</h2>
-        <p class="description-text"><%= listing.description %></p>
-      </section>
-
-      <section class="detail-section">
-        <h2>What this place offers</h2>
-        <div class="amenity-list">
-          <% listingAmenities.forEach((amenity) => { %>
-            <span><%= amenity %></span>
-          <% }) %>
-        </div>
-      </section>
-
-      <section class="detail-section rules-grid">
-        <div>
-          <h2>House rules</h2>
-          <p><%= listing.houseRules || "Check in after 3:00 PM. Treat the home with care and respect quiet hours." %></p>
-        </div>
-        <div>
-          <h2>Cancellation</h2>
-          <p><%= listing.cancellationPolicy || "Free cancellation for 48 hours after booking." %></p>
-        </div>
-      </section>
-
-      <section class="detail-section location-section">
-        <h2>Where you'll be</h2>
-        <p><%= listingMapData && listingMapData.address ? listingMapData.address : `${listing.location}, ${listing.country}` %></p>
-
-        <% if (googleMapsApiKey && listingMapData) { %>
-          <div id="listingMap" class="listing-map" aria-label="Map showing <%= listing.title %>"></div>
-          <script>
-            window.listingMapData = <%- listingMapJson %>;
-            window.initListingMap = function initListingMap() {
-              const mapTarget = document.getElementById("listingMap");
-              const place = window.listingMapData;
-
-              if (!mapTarget || !place) {
-                return;
-              }
-
-              const position = { lat: place.lat, lng: place.lng };
-              const map = new google.maps.Map(mapTarget, {
-                center: position,
-                zoom: 14,
-                mapTypeControl: false,
-                streetViewControl: false,
-                fullscreenControl: true,
-              });
-
-              const marker = new google.maps.Marker({
-                position,
-                map,
-                title: place.title,
-              });
-
-              const infoContent = document.createElement("div");
-              const infoTitle = document.createElement("strong");
-              const infoAddress = document.createElement("span");
-
-              infoTitle.textContent = place.title;
-              infoAddress.textContent = place.address;
-              infoAddress.style.display = "block";
-              infoContent.append(infoTitle, infoAddress);
-
-              const infoWindow = new google.maps.InfoWindow({ content: infoContent });
-
-              marker.addListener("click", () => infoWindow.open({ anchor: marker, map }));
-            };
-          </script>
-          <script async defer src="https://maps.googleapis.com/maps/api/js?key=<%= googleMapsApiKey %>&callback=initListingMap"></script>
-        <% } else { %>
-          <div class="map-fallback">
-            <strong>Map unavailable</strong>
-            <span><%= googleMapsApiKey ? "This listing does not have saved coordinates yet. Edit and save the listing to geocode it." : "Add GOOGLE_MAPS_API_KEY to your environment to show Google Maps." %></span>
-          </div>
-        <% } %>
-      </section>
-
-      <section id="reviews" class="detail-section">
-        <div class="section-title-row compact">
-          <div>
-            <p class="muted-label"><%= pluralize(listingReviews.length, "review") %></p>
-            <h2>Guest reviews</h2>
-          </div>
-        </div>
-
-        <% if (reviewError) { %>
-          <div class="alert alert-danger"><%= reviewError %></div>
-        <% } %>
-
-        <form class="review-form" action="/listings/<%= listing._id %>/reviews" method="POST">
-          <div class="form-grid">
-            <div class="field">
-              <label for="reviewAuthor">Name</label>
-              <input id="reviewAuthor" type="text" name="review[author]" value="<%= reviewValues.author || '' %>" required>
-            </div>
-            <div class="field">
-              <fieldset class="starability-slot">
-                <legend>Rating</legend>
-                <input type="radio" id="no-rate" class="input-no-rate" name="review[rating]" value="0" <%= selectedReviewRating === 0 ? "checked" : "" %> aria-label="No rating.">
-                <input type="radio" id="first-rate1" name="review[rating]" value="1" <%= selectedReviewRating === 1 ? "checked" : "" %> required>
-                <label for="first-rate1" title="Terrible">1 star</label>
-                <input type="radio" id="first-rate2" name="review[rating]" value="2" <%= selectedReviewRating === 2 ? "checked" : "" %>>
-                <label for="first-rate2" title="Not good">2 stars</label>
-                <input type="radio" id="first-rate3" name="review[rating]" value="3" <%= selectedReviewRating === 3 ? "checked" : "" %>>
-                <label for="first-rate3" title="Average">3 stars</label>
-                <input type="radio" id="first-rate4" name="review[rating]" value="4" <%= selectedReviewRating === 4 ? "checked" : "" %>>
-                <label for="first-rate4" title="Very good">4 stars</label>
-                <input type="radio" id="first-rate5" name="review[rating]" value="5" <%= selectedReviewRating === 5 ? "checked" : "" %>>
-                <label for="first-rate5" title="Amazing">5 stars</label>
-                <span class="starability-focus-ring"></span>
-              </fieldset>
-            </div>
-            <div class="field span-2">
-              <label for="reviewComment">Review</label>
-              <textarea id="reviewComment" rows="3" name="review[comment]" required><%= reviewValues.comment || '' %></textarea>
-            </div>
-          </div>
-          <button class="btn btn-brand" type="submit">Post review</button>
-        </form>
-
-        <div class="review-grid">
-          <% if (listingReviews.length === 0) { %>
-            <div class="empty-inline">No reviews yet. Be the first guest to leave one.</div>
+        <div class="detail-actions">
+          <form action="/listings/<%= listing._id %>/save" method="POST">
+            <button class="btn btn-outline-dark" type="submit">
+              <%= isSaved(listing._id) ? "Saved" : "Save" %>
+            </button>
+          </form>
+          <% if (currentUser && canManageListing(listing)) { %>
+          <a class="btn btn-outline-dark" href="/listings/<%= listing._id %>/edit">Edit</a>
+          <form action="/listings/<%= listing._id %>?_method=DELETE" method="POST"
+            onsubmit="return confirm('Delete this listing?');">
+            <button class="btn btn-danger-soft" type="submit">Delete</button>
+          </form>
           <% } %>
-          <% listingReviews.slice().reverse().forEach((review) => { %>
-            <article class="review-card">
-              <div class="review-card-top">
-                <strong><%= review.author %></strong>
-                <span><%= Number(review.rating).toFixed(1) %></span>
+        </div>
+      </div>
+
+      <% if ((listing.approvalStatus || 'approved' ) !=='approved' ) { %>
+        <div class="alert alert-warning">
+          <strong>
+            <%= listing.approvalStatus %> review.
+          </strong>
+          This listing is not live in search results until an admin approves it.
+        </div>
+        <% } %>
+
+          <div class="photo-layout">
+            <img class="main-photo" src="<%= getListingImage(listing) %>" alt="<%= listing.title %>">
+            <div class="photo-info-panel">
+              <span class="floating-badge">
+                <%= listing.propertyType || "Entire home" %>
+              </span>
+              <h2>
+                <%= formatPrice(listing.price) %> night
+              </h2>
+              <p>
+                <%= pluralize(listing.guests || 2, "guest" ) %> · <%= pluralize(listing.bedrooms || 1, "bedroom" ) %> ·
+                    <%= pluralize(listing.beds || 1, "bed" ) %> · <%= pluralize(listing.baths || 1, "bath" ) %>
+              </p>
+            </div>
+          </div>
+
+          <div class="detail-grid">
+            <div class="detail-main">
+              <section class="detail-section host-row">
+                <div>
+                  <h2>Hosted by <%= host.name || "StayFinder Host" %>
+                  </h2>
+                  <p>
+                    <%= host.yearsHosting || 3 %> years hosting · <%= host.responseRate || 96 %>% response rate
+                  </p>
+                </div>
+                <div class="host-avatar">
+                  <%= (host.name || "S" ).charAt(0).toUpperCase() %>
+                </div>
+              </section>
+
+              <section class="detail-section">
+                <h2>About this stay</h2>
+                <p class="description-text">
+                  <%= listing.description %>
+                </p>
+              </section>
+
+              <section class="detail-section">
+                <h2>What this place offers</h2>
+                <div class="amenity-list">
+                  <% listingAmenities.forEach((amenity)=> { %>
+                    <span>
+                      <%= amenity %>
+                    </span>
+                    <% }) %>
+                </div>
+              </section>
+
+              <section class="detail-section rules-grid">
+                <div>
+                  <h2>House rules</h2>
+                  <p>
+                    <%= listing.houseRules
+                      || "Check in after 3:00 PM. Treat the home with care and respect quiet hours." %>
+                  </p>
+                </div>
+                <div>
+                  <h2>Cancellation</h2>
+                  <p>
+                    <%= listing.cancellationPolicy || "Free cancellation for 48 hours after booking." %>
+                  </p>
+                </div>
+              </section>
+
+              <section class="detail-section location-section">
+                <h2>Where you'll be</h2>
+                <p>
+                  <%= listingMapData && listingMapData.address ? listingMapData.address : `${listing.location},
+                    ${listing.country}` %>
+                </p>
+
+                <% if (googleMapsApiKey && listingMapData) { %>
+                  <div id="listingMap" class="listing-map" aria-label="Map showing <%= listing.title %>"></div>
+                  <script>
+                    window.listingMapData = <%- listingMapJson %>;
+                    window.initListingMap = function initListingMap() {
+                      const mapTarget = document.getElementById("listingMap");
+                      const place = window.listingMapData;
+
+                      if (!mapTarget || !place) {
+                        return;
+                      }
+
+                      const position = { lat: place.lat, lng: place.lng };
+                      const map = new google.maps.Map(mapTarget, {
+                        center: position,
+                        zoom: 14,
+                        mapTypeControl: false,
+                        streetViewControl: false,
+                        fullscreenControl: true,
+                      });
+
+                      const marker = new google.maps.Marker({
+                        position,
+                        map,
+                        title: place.title,
+                      });
+
+                      const infoContent = document.createElement("div");
+                      const infoTitle = document.createElement("strong");
+                      const infoAddress = document.createElement("span");
+
+                      infoTitle.textContent = place.title;
+                      infoAddress.textContent = place.address;
+                      infoAddress.style.display = "block";
+                      infoContent.append(infoTitle, infoAddress);
+
+                      const infoWindow = new google.maps.InfoWindow({ content: infoContent });
+
+                      marker.addListener("click", () => infoWindow.open({ anchor: marker, map }));
+                    };
+                  </script>
+                  <script async defer
+                    src="https://maps.googleapis.com/maps/api/js?key=<%= googleMapsApiKey %>&callback=initListingMap"></script>
+                  <% } else { %>
+                    <div class="map-fallback">
+                      <strong>Map unavailable</strong>
+                      <span>
+                        <%= googleMapsApiKey
+                          ? "This listing does not have saved coordinates yet. Edit and save the listing to geocode it."
+                          : "Add GOOGLE_MAPS_API_KEY to your environment to show Google Maps." %>
+                      </span>
+                    </div>
+                    <% } %>
+              </section>
+
+              <section id="reviews" class="detail-section">
+                <div class="section-title-row compact">
+                  <div>
+                    <p class="muted-label">
+                      <%= pluralize(listingReviews.length, "review" ) %>
+                    </p>
+                    <h2>Guest reviews</h2>
+                  </div>
+                </div>
+
+                <% if (reviewError) { %>
+                  <div class="alert alert-danger">
+                    <%= reviewError %>
+                  </div>
+                  <% } %>
+
+                    <form class="review-form" action="/listings/<%= listing._id %>/reviews" method="POST">
+                      <div class="form-grid">
+                        <div class="field">
+                          <label for="reviewAuthor">Name</label>
+                          <input id="reviewAuthor" type="text" name="review[author]"
+                            value="<%= reviewValues.author || '' %>" required>
+                        </div>
+                        <div class="field">
+                          <fieldset class="starability-slot">
+                            <legend>Rating</legend>
+                            <input type="radio" id="no-rate" class="input-no-rate" name="review[rating]" value="0"
+                              <%=selectedReviewRating===0 ? "checked" : "" %> aria-label="No rating.">
+                            <input type="radio" id="first-rate1" name="review[rating]" value="1"
+                              <%=selectedReviewRating===1 ? "checked" : "" %> required>
+                            <label for="first-rate1" title="Terrible">1 star</label>
+                            <input type="radio" id="first-rate2" name="review[rating]" value="2"
+                              <%=selectedReviewRating===2 ? "checked" : "" %>>
+                            <label for="first-rate2" title="Not good">2 stars</label>
+                            <input type="radio" id="first-rate3" name="review[rating]" value="3"
+                              <%=selectedReviewRating===3 ? "checked" : "" %>>
+                            <label for="first-rate3" title="Average">3 stars</label>
+                            <input type="radio" id="first-rate4" name="review[rating]" value="4"
+                              <%=selectedReviewRating===4 ? "checked" : "" %>>
+                            <label for="first-rate4" title="Very good">4 stars</label>
+                            <input type="radio" id="first-rate5" name="review[rating]" value="5"
+                              <%=selectedReviewRating===5 ? "checked" : "" %>>
+                            <label for="first-rate5" title="Amazing">5 stars</label>
+                            <span class="starability-focus-ring"></span>
+                          </fieldset>
+                        </div>
+                        <div class="field span-2">
+                          <label for="reviewComment">Review</label>
+                          <textarea id="reviewComment" rows="3" name="review[comment]"
+                            required><%= reviewValues.comment || '' %></textarea>
+                        </div>
+                      </div>
+                      <button class="btn btn-brand" type="submit">Post review</button>
+                    </form>
+
+                    <div class="review-grid">
+                      <% if (listingReviews.length===0) { %>
+                        <div class="empty-inline">No reviews yet. Be the first guest to leave one.</div>
+                        <% } %>
+                          <% listingReviews.slice().reverse().forEach((review)=> { %>
+                            <article class="review-card">
+                              <div class="review-card-top">
+                                <strong>
+                                  <%= review.author %>
+                                </strong>
+                                <span>
+                                  <%= Number(review.rating).toFixed(1) %>
+                                </span>
+                              </div>
+                              <p>
+                                <%= review.comment %>
+                              </p>
+                              <small>
+                                <%= formatDate(review.createdAt) %>
+                              </small>
+                            </article>
+                            <% }) %>
+                    </div>
+              </section>
+            </div>
+
+            <aside class="booking-card">
+              <div class="booking-card-head">
+                <h2>
+                  <%= formatPrice(listing.price) %> <span>night</span>
+                </h2>
+                <p>
+                  <%= listing.rating ? Number(listing.rating).toFixed(1) : "New" %> · <%= pluralize(listing.reviewCount
+                      || listingReviews.length, "review" ) %>
+                </p>
               </div>
-              <p><%= review.comment %></p>
-              <small><%= formatDate(review.createdAt) %></small>
+
+              <% if (bookingError) { %>
+                <div class="alert alert-danger">
+                  <%= bookingError %>
+                </div>
+                <% } %>
+
+                  <% if ((listing.approvalStatus || 'approved' )==='approved' ) { %>
+                    <form action="/listings/<%= listing._id %>/bookings" method="POST">
+                      <input id="guestUid" type="hidden" name="booking[uid]" value="<%= bookingValues.uid || '' %>">
+                      <div class="booking-field-grid">
+                        <div class="field">
+                          <label for="checkIn">Check-in</label>
+                          <input id="checkIn" type="date" min="<%= today %>" name="booking[checkIn]"
+                            value="<%= bookingValues.checkIn || '' %>" required>
+                        </div>
+                        <div class="field">
+                          <label for="checkOut">Check-out</label>
+                          <input id="checkOut" type="date" min="<%= today %>" name="booking[checkOut]"
+                            value="<%= bookingValues.checkOut || '' %>" required>
+                        </div>
+                        <div class="field span-2">
+                          <label for="bookingGuests">Guests</label>
+                          <input id="bookingGuests" type="number" min="1" max="<%= listing.guests || 1 %>"
+                            name="booking[guests]" value="<%= bookingValues.guests || 1 %>" required>
+                        </div>
+                        <div class="field span-2">
+                          <label for="guestName">Guest name</label>
+                          <input id="guestName" type="text" name="booking[guestName]"
+                            value="<%= bookingValues.guestName || '' %>" required>
+                        </div>
+                        <div class="field span-2">
+                          <label for="guestEmail">Email</label>
+                          <input id="guestEmail" type="email" name="booking[email]"
+                            value="<%= bookingValues.email || '' %>" required>
+                        </div>
+                        <div class="field span-2">
+                          <label for="guestPhone">Phone</label>
+                          <input id="guestPhone" type="tel" name="booking[phone]"
+                            value="<%= bookingValues.phone || '' %>">
+                        </div>
+                        <div class="field span-2">
+                          <label for="bookingMessage">Message to host</label>
+                          <textarea id="bookingMessage" name="booking[message]"
+                            rows="3"><%= bookingValues.message || '' %></textarea>
+                        </div>
+                        <div class="field span-2">
+                          <label>Payment option</label>
+                          <div class="d-flex flex-column gap-2">
+                            <label class="d-flex align-items-center gap-2">
+                              <input type="radio" name="booking[paymentOption]" value="online"
+                                <%=(bookingValues.paymentOption || 'online' )==='online' ? 'checked' : '' %>
+                              >
+                              <span>Pay online after host confirms</span>
+                            </label>
+                            <label class="d-flex align-items-center gap-2">
+                              <input type="radio" name="booking[paymentOption]" value="checkout"
+                                <%=bookingValues.paymentOption==='checkout' ? 'checked' : '' %>
+                              >
+                              <span>Pay at checkout</span>
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+                      <div id="bookingAuthNotice" class="booking-note" hidden>
+                        <p><strong>Sign in required.</strong> Log in to reserve this stay.</p>
+                      </div>
+                      <button id="reserveStayBtn" class="btn btn-brand w-100" type="submit" disabled>Reserve</button>
+                    </form>
+                    <% } else { %>
+                      <div class="booking-note">
+                        <p>This stay is waiting for approval, so reservations are disabled for now.</p>
+                      </div>
+                      <% } %>
+
+                        <div class="booking-note">
+                          <p><strong>Host approval first.</strong> The host must approve your request before it becomes
+                            confirmed.</p>
+                        </div>
+
+                        <% if (activeBookings.length) { %>
+                          <div class="availability-note">
+                            <strong>Booked dates</strong>
+                            <% activeBookings.slice(0, 3).forEach((booking)=> { %>
+                              <span>
+                                <%= formatDate(booking.dates.checkIn) %> to <%= formatDate(booking.dates.checkOut) %>
+                              </span>
+                              <% }) %>
+                          </div>
+                          <% } %>
+            </aside>
+          </div>
+    </section>
+
+    <% if (relatedListings.length) { %>
+      <section class="container-fluid page-shell content-section">
+        <div class="section-title-row">
+          <div>
+            <p class="muted-label">More places nearby</p>
+            <h2>Similar stays</h2>
+          </div>
+        </div>
+        <div class="listing-grid small-grid">
+          <% relatedListings.forEach((related)=> { %>
+            <article class="stay-card">
+              <div class="stay-card-media">
+                <a href="/listings/<%= related._id %>">
+                  <img src="<%= getListingImage(related) %>" alt="<%= related.title %>">
+                </a>
+              </div>
+              <div class="stay-card-body">
+                <div class="stay-card-top">
+                  <h3><a href="/listings/<%= related._id %>">
+                      <%= related.title %>
+                    </a></h3>
+                  <span class="rating">
+                    <%= related.rating ? Number(related.rating).toFixed(1) : "New" %>
+                  </span>
+                </div>
+                <p class="stay-location">
+                  <%= related.location %>, <%= related.country %>
+                </p>
+                <p class="price-line"><strong>
+                    <%= formatPrice(related.price) %>
+                  </strong> night</p>
+              </div>
             </article>
-          <% }) %>
+            <% }) %>
         </div>
       </section>
-    </div>
-
-    <aside class="booking-card">
-      <div class="booking-card-head">
-        <h2><%= formatPrice(listing.price) %> <span>night</span></h2>
-        <p><%= listing.rating ? Number(listing.rating).toFixed(1) : "New" %> · <%= pluralize(listing.reviewCount || listingReviews.length, "review") %></p>
-      </div>
-
-      <% if (bookingError) { %>
-        <div class="alert alert-danger"><%= bookingError %></div>
       <% } %>
-
-      <% if ((listing.approvalStatus || 'approved') === 'approved') { %>
-        <form action="/listings/<%= listing._id %>/bookings" method="POST">
-          <input id="guestUid" type="hidden" name="booking[uid]" value="<%= bookingValues.uid || '' %>">
-          <div class="booking-field-grid">
-            <div class="field">
-              <label for="checkIn">Check-in</label>
-              <input id="checkIn" type="date" min="<%= today %>" name="booking[checkIn]" value="<%= bookingValues.checkIn || '' %>" required>
-            </div>
-            <div class="field">
-              <label for="checkOut">Check-out</label>
-              <input id="checkOut" type="date" min="<%= today %>" name="booking[checkOut]" value="<%= bookingValues.checkOut || '' %>" required>
-            </div>
-            <div class="field span-2">
-              <label for="bookingGuests">Guests</label>
-              <input id="bookingGuests" type="number" min="1" max="<%= listing.guests || 1 %>" name="booking[guests]" value="<%= bookingValues.guests || 1 %>" required>
-            </div>
-            <div class="field span-2">
-              <label for="guestName">Guest name</label>
-              <input id="guestName" type="text" name="booking[guestName]" value="<%= bookingValues.guestName || '' %>" required>
-            </div>
-            <div class="field span-2">
-              <label for="guestEmail">Email</label>
-              <input id="guestEmail" type="email" name="booking[email]" value="<%= bookingValues.email || '' %>" required>
-            </div>
-            <div class="field span-2">
-              <label for="guestPhone">Phone</label>
-              <input id="guestPhone" type="tel" name="booking[phone]" value="<%= bookingValues.phone || '' %>">
-            </div>
-            <div class="field span-2">
-              <label for="bookingMessage">Message to host</label>
-              <textarea id="bookingMessage" name="booking[message]" rows="3"><%= bookingValues.message || '' %></textarea>
-            </div>
-            <div class="field span-2">
-              <label>Payment option</label>
-              <div class="d-flex flex-column gap-2">
-                <label class="d-flex align-items-center gap-2">
-                  <input
-                    type="radio"
-                    name="booking[paymentOption]"
-                    value="online"
-                    <%= (bookingValues.paymentOption || 'online') === 'online' ? 'checked' : '' %>
-                  >
-                  <span>Pay online after host confirms</span>
-                </label>
-                <label class="d-flex align-items-center gap-2">
-                  <input
-                    type="radio"
-                    name="booking[paymentOption]"
-                    value="checkout"
-                    <%= bookingValues.paymentOption === 'checkout' ? 'checked' : '' %>
-                  >
-                  <span>Pay at checkout</span>
-                </label>
-              </div>
-            </div>
-          </div>
-          <div id="bookingAuthNotice" class="booking-note" hidden>
-            <p><strong>Sign in required.</strong> Log in to reserve this stay.</p>
-          </div>
-          <button id="reserveStayBtn" class="btn btn-brand w-100" type="submit" disabled>Reserve</button>
-        </form>
-      <% } else { %>
-        <div class="booking-note">
-          <p>This stay is waiting for approval, so reservations are disabled for now.</p>
-        </div>
-      <% } %>
-
-      <div class="booking-note">
-        <p><strong>Host approval first.</strong> The host must approve your request before it becomes confirmed.</p>
-      </div>
-
-      <% if (activeBookings.length) { %>
-        <div class="availability-note">
-          <strong>Booked dates</strong>
-          <% activeBookings.slice(0, 3).forEach((booking) => { %>
-            <span><%= formatDate(booking.dates.checkIn) %> to <%= formatDate(booking.dates.checkOut) %></span>
-          <% }) %>
-        </div>
-      <% } %>
-    </aside>
-  </div>
-</section>
-
-<% if (relatedListings.length) { %>
-  <section class="container-fluid page-shell content-section">
-    <div class="section-title-row">
-      <div>
-        <p class="muted-label">More places nearby</p>
-        <h2>Similar stays</h2>
-      </div>
-    </div>
-    <div class="listing-grid small-grid">
-      <% relatedListings.forEach((related) => { %>
-        <article class="stay-card">
-          <div class="stay-card-media">
-            <a href="/listings/<%= related._id %>">
-              <img src="<%= getListingImage(related) %>" alt="<%= related.title %>">
-            </a>
-          </div>
-          <div class="stay-card-body">
-            <div class="stay-card-top">
-              <h3><a href="/listings/<%= related._id %>"><%= related.title %></a></h3>
-              <span class="rating"><%= related.rating ? Number(related.rating).toFixed(1) : "New" %></span>
-            </div>
-            <p class="stay-location"><%= related.location %>, <%= related.country %></p>
-            <p class="price-line"><strong><%= formatPrice(related.price) %></strong> night</p>
-          </div>
-        </article>
-      <% }) %>
-    </div>
-  </section>
-<% } %>
