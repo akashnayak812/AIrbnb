@@ -57,6 +57,41 @@ const listingSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    formattedAddress: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    placeId: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    geometry: {
+      type: {
+        type: String,
+        enum: ["Point"],
+        default: "Point",
+      },
+      coordinates: {
+        type: [Number],
+        default: undefined,
+        validate: {
+          validator(value) {
+            return (
+              !value ||
+              (value.length === 2 &&
+                value.every((coordinate) => Number.isFinite(coordinate)) &&
+                value[0] >= -180 &&
+                value[0] <= 180 &&
+                value[1] >= -90 &&
+                value[1] <= 90)
+            );
+          },
+          message: "Listing coordinates must be [longitude, latitude].",
+        },
+      },
+    },
     category: {
       type: String,
       default: "Trending",

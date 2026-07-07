@@ -986,6 +986,33 @@ img {
   gap: 28px;
 }
 
+.location-section p {
+  margin-bottom: 16px;
+}
+
+.listing-map,
+.map-fallback {
+  width: 100%;
+  min-height: 360px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  background: #eef2f6;
+}
+
+.map-fallback {
+  display: grid;
+  place-items: center;
+  gap: 6px;
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.map-fallback strong {
+  color: var(--ink);
+}
+
 .booking-card {
   position: sticky;
   top: 92px;
@@ -1369,6 +1396,11 @@ img {
 
   .main-photo {
     min-height: 320px;
+  }
+
+  .listing-map,
+  .map-fallback {
+    min-height: 300px;
   }
 
   .photo-layout {

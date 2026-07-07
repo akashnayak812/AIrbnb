@@ -25,6 +25,10 @@
             <h2><a href="/bookings/<%= booking._id %>"><%= booking.listingSnapshot.title %></a></h2>
             <p><%= booking.listingSnapshot.location %>, <%= booking.listingSnapshot.country %></p>
             <p><%= formatDate(booking.dates.checkIn) %> to <%= formatDate(booking.dates.checkOut) %> · <%= pluralize(booking.guests, "guest") %></p>
+            <p>
+              <%= booking.payment && booking.payment.method === 'checkout' ? 'Pay at checkout' : 'Pay online' %>
+              · Payment <%= booking.payment && booking.payment.status ? booking.payment.status : 'pending' %>
+            </p>
           </div>
           <div class="trip-row-price">
             <strong><%= formatPrice(booking.amounts.total) %></strong>

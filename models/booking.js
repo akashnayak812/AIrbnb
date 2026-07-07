@@ -83,6 +83,11 @@ const bookingSchema = new mongoose.Schema(
       default: "",
     },
     payment: {
+      method: {
+        type: String,
+        enum: ["online", "checkout"],
+        default: "online",
+      },
       provider: {
         type: String,
         default: "razorpay",

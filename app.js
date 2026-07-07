@@ -1,4 +1,5 @@
-require("dotenv").config();
+const dotenv = require("dotenv");
+dotenv.config({ quiet: true });
 
 const express = require("express");
 const path = require("path");
@@ -6,6 +7,8 @@ const crypto = require("crypto");
 const methodOverride = require("method-override");
 const ejsMate = require("ejs-mate");
 const mongoose = require("mongoose");
+const multer = require("multer");
+const cloudinary = require("cloudinary").v2;
 
 const Listing = require("./models/listing");
 const Booking = require("./models/booking");
@@ -17,6 +20,7 @@ const MONGO_URI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/worldexpo"
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || "";
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "";
 const RAZORPAY_API_BASE = "https://api.razorpay.com/v1";
+const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || "";
 const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "stays-60a1a";
 const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || "";
 const FIREBASE_AUTH_DOMAIN = process.env.FIREBASE_AUTH_DOMAIN || "";
@@ -65,10 +69,26 @@ const SORT_OPTIONS = [
 
 const DEFAULT_IMAGE =
   "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?q=80&w=1200&auto=format&fit=crop";
+const LISTING_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+
+configureCloudinary();
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: LISTING_IMAGE_MAX_BYTES },
+  fileFilter(req, file, cb) {
+    if (file.mimetype && file.mimetype.startsWith("image/")) {
+      cb(null, true);
+      return;
+    }
+
+    cb(createError(400, "Please upload an image file"));
+  },
+});
 
 app.engine("ejs", ejsMate);
 app.set("view engine", "ejs");
-app.set("views", path.join(__dirname, "views"));
+app.set("views", path.join(__dirname, "public", "js", "views"));
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json({ limit: "1mb" }));
@@ -356,6 +376,14 @@ function canAccessBooking(booking, user) {
   return sameIdentity(booking.guest || {}, user) || sameIdentity((booking.listing && booking.listing.host) || {}, user);
 }
 
+function isBookingGuest(booking, user) {
+  return Boolean(booking && user && sameIdentity(booking.guest || {}, user));
+}
+
+function isBookingHost(booking, user) {
+  return Boolean(booking && user && sameIdentity((booking.listing && booking.listing.host) || {}, user));
+}
+
 function getMessageSender(user = {}, booking = null) {
   if (isAdminIdentity(user)) {
     return {
@@ -459,6 +487,86 @@ function getListingImage(listing) {
   return DEFAULT_IMAGE;
 }
 
+function getCloudinarySettings() {
+  dotenv.config({ quiet: true });
+
+  return {
+    url: process.env.CLOUDINARY_URL || "",
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME || "",
+    apiKey: process.env.CLOUDINARY_API_KEY || "",
+    apiSecret: process.env.CLOUDINARY_API_SECRET || "",
+  };
+}
+
+function configureCloudinary() {
+  const settings = getCloudinarySettings();
+
+  if (settings.url) {
+    cloudinary.config({ secure: true });
+    return;
+  }
+
+  cloudinary.config({
+    cloud_name: settings.cloudName,
+    api_key: settings.apiKey,
+    api_secret: settings.apiSecret,
+    secure: true,
+  });
+}
+
+function assertCloudinaryConfigured() {
+  const settings = getCloudinarySettings();
+
+  if (!settings.url && (!settings.cloudName || !settings.apiKey || !settings.apiSecret)) {
+    throw createError(503, "Cloudinary is not configured on this server");
+  }
+
+  configureCloudinary();
+}
+
+function buildCloudinaryListingUrl(publicId) {
+  return cloudinary.url(publicId, {
+    secure: true,
+    fetch_format: "auto",
+    quality: "auto",
+    width: 1200,
+    height: 800,
+    crop: "fill",
+    gravity: "auto",
+  });
+}
+
+function uploadListingImage(file) {
+  if (!file) {
+    return Promise.resolve(null);
+  }
+
+  assertCloudinaryConfigured();
+
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder: "airbnb/listings",
+        resource_type: "image",
+        allowed_formats: ["jpg", "jpeg", "png", "webp"],
+      },
+      (error, result) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+
+        resolve({
+          ...result,
+          secure_url: buildCloudinaryListingUrl(result.public_id),
+        });
+      }
+    );
+
+    stream.end(file.buffer);
+  });
+}
+
 function normalizeListingPayload(payload = {}) {
   const normalized = { ...payload };
   const numbers = ["price", "guests", "bedrooms", "beds", "baths"];
@@ -476,7 +584,14 @@ function normalizeListingPayload(payload = {}) {
   normalized.amenities = normalized.amenities.filter(Boolean);
   normalized.category = normalized.category || "Trending";
   normalized.propertyType = normalized.propertyType || "Entire home";
-  normalized.image = normalized.image || "";
+
+  if (typeof normalized.image === "string") {
+    normalized.image = normalized.image.trim();
+  }
+
+  if (!normalized.image) {
+    delete normalized.image;
+  }
 
   if (normalized.host && !normalized.host.name) {
     normalized.host.name = "StayFinder Host";
@@ -491,6 +606,119 @@ function normalizeListingPayload(payload = {}) {
   normalized.host.phone = normalized.host.phone || "";
 
   return normalized;
+}
+
+function getListingAddressQuery(listingData = {}) {
+  return [listingData.location, listingData.country].filter(Boolean).join(", ").trim();
+}
+
+async function geocodeListingAddress(listingData = {}) {
+  const address = getListingAddressQuery(listingData);
+
+  if (!GOOGLE_MAPS_API_KEY || !address) {
+    return null;
+  }
+
+  const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
+  url.searchParams.set("address", address);
+  url.searchParams.set("key", GOOGLE_MAPS_API_KEY);
+
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Google Geocoding API returned ${response.status}`);
+  }
+
+  const data = await response.json();
+  if (data.status !== "OK" || !data.results?.length) {
+    throw new Error(data.error_message || `Google Geocoding API status: ${data.status}`);
+  }
+
+  const result = data.results[0];
+  const location = result.geometry?.location;
+
+  if (!location || !Number.isFinite(location.lat) || !Number.isFinite(location.lng)) {
+    return null;
+  }
+
+  return {
+    formattedAddress: result.formatted_address || address,
+    placeId: result.place_id || "",
+    geometry: {
+      type: "Point",
+      coordinates: [location.lng, location.lat],
+    },
+  };
+}
+
+async function enrichListingWithGeocode(listingData = {}) {
+  try {
+    const geocoded = await geocodeListingAddress(listingData);
+
+    if (geocoded) {
+      Object.assign(listingData, geocoded);
+    }
+  } catch (error) {
+    console.warn(`Could not geocode listing address "${getListingAddressQuery(listingData)}": ${error.message}`);
+  }
+
+  return listingData;
+}
+
+async function ensureListingHasGeocode(listing) {
+  if (!listing || getListingMapData(listing) || !GOOGLE_MAPS_API_KEY) {
+    return;
+  }
+
+  try {
+    const geocoded = await geocodeListingAddress(listing);
+
+    if (geocoded) {
+      Object.assign(listing, geocoded);
+      await listing.save();
+    }
+  } catch (error) {
+    console.warn(`Could not geocode listing address "${getListingAddressQuery(listing)}": ${error.message}`);
+  }
+}
+
+function getListingMapData(listing) {
+  const coordinates = listing?.geometry?.coordinates;
+
+  if (!Array.isArray(coordinates) || coordinates.length !== 2) {
+    return null;
+  }
+
+  const [lng, lat] = coordinates.map(Number);
+
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return null;
+  }
+
+  return {
+    lat,
+    lng,
+    title: listing.title || "Stay location",
+    address: listing.formattedAddress || getListingAddressQuery(listing),
+  };
+}
+
+function serializeInlineJson(value) {
+  return JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, (char) => {
+    switch (char) {
+      case "<":
+        return "\\u003c";
+      case ">":
+        return "\\u003e";
+      case "&":
+        return "\\u0026";
+      case "\u2028":
+        return "\\u2028";
+      case "\u2029":
+        return "\\u2029";
+      default:
+        return char;
+    }
+  });
 }
 
 function buildIdentityConditions(prefix, identity = {}) {
@@ -648,6 +876,8 @@ function recalculateListingRating(listing) {
 }
 
 async function renderListingShow(req, res, listing, extras = {}) {
+  await ensureListingHasGeocode(listing);
+  const listingMapData = getListingMapData(listing);
   const [relatedListings, activeBookings] = await Promise.all([
     Listing.find(
       buildPublicListingFilter({
@@ -668,6 +898,9 @@ async function renderListingShow(req, res, listing, extras = {}) {
     listing,
     relatedListings,
     activeBookings,
+    googleMapsApiKey: GOOGLE_MAPS_API_KEY,
+    listingMapData,
+    listingMapJson: serializeInlineJson(listingMapData),
     bookingError: null,
     reviewError: null,
     bookingValues: {},
@@ -888,9 +1121,17 @@ app.get("/listings/new", requireAuth(), (req, res) => {
 app.post(
   "/listings",
   requireAuth(),
+  upload.single("listing[image]"),
   asyncHandler(async (req, res) => {
     const currentUser = req.currentUser || res.locals.currentUser || {};
     const listingData = normalizeListingPayload(req.body.listing);
+    await enrichListingWithGeocode(listingData);
+    const uploadResult = await uploadListingImage(req.file);
+
+    if (uploadResult?.secure_url) {
+      listingData.image = uploadResult.secure_url;
+    }
+
     listingData.host = {
       ...listingData.host,
       ...getUserIdentity(currentUser),
@@ -999,6 +1240,7 @@ app.get(
 app.put(
   "/listings/:id",
   requireAuth(),
+  upload.single("listing[image]"),
   asyncHandler(async (req, res) => {
     const { id } = req.params;
 
@@ -1015,7 +1257,15 @@ app.put(
       throw createError(403, "You do not have permission to edit this listing");
     }
 
-    Object.assign(listing, normalizeListingPayload(req.body.listing));
+    const listingData = normalizeListingPayload(req.body.listing);
+    await enrichListingWithGeocode(listingData);
+    const uploadResult = await uploadListingImage(req.file);
+
+    if (uploadResult?.secure_url) {
+      listingData.image = uploadResult.secure_url;
+    }
+
+    Object.assign(listing, listingData);
     listing.host = {
       ...(listing.host?.toObject ? listing.host.toObject() : listing.host || {}),
       ...getUserIdentity(req.currentUser || res.locals.currentUser || {}),
@@ -1103,6 +1353,15 @@ app.post(
     const checkIn = getDateFromInput(bookingInput.checkIn);
     const checkOut = getDateFromInput(bookingInput.checkOut);
     const today = getDateFromInput(new Date().toISOString().split("T")[0]);
+    const paymentOption = String(bookingInput.paymentOption || "online").trim();
+
+    if (!["online", "checkout"].includes(paymentOption)) {
+      return renderListingShow(req, res, listing, {
+        status: 400,
+        bookingError: "Choose a valid payment option.",
+        bookingValues: bookingInput,
+      });
+    }
 
     if (!bookingInput.guestName || !bookingInput.email || !checkIn || !checkOut || nights < 1) {
       return renderListingShow(req, res, listing, {
@@ -1165,7 +1424,8 @@ app.post(
       nights,
       amounts: totals,
       payment: {
-        provider: "razorpay",
+        method: paymentOption,
+        provider: paymentOption === "checkout" ? "onsite" : "razorpay",
         status: "pending",
         currency: "INR",
         amount: moneyToPaise(totals.total),
@@ -1196,12 +1456,24 @@ app.post(
       throw createError(403, "You do not have permission to pay for this booking");
     }
 
+    if (!isBookingGuest(booking, req.currentUser || res.locals.currentUser || {})) {
+      throw createError(403, "Only the guest who created this booking can pay");
+    }
+
     if (booking.status === "cancelled") {
       throw createError(409, "Cancelled bookings cannot be paid for");
     }
 
     if (booking.payment?.status === "paid") {
       return res.json({ bookingId: String(booking._id), alreadyPaid: true });
+    }
+
+    if ((booking.payment?.method || "online") !== "online") {
+      throw createError(409, "This booking is set to pay at checkout");
+    }
+
+    if (booking.status !== "confirmed") {
+      throw createError(409, "Wait for host approval before making payment");
     }
 
     const order = await createRazorpayOrder(booking);
@@ -1253,6 +1525,14 @@ app.post(
       throw createError(403, "You do not have permission to verify this booking");
     }
 
+    if (!isBookingGuest(booking, req.currentUser || res.locals.currentUser || {})) {
+      throw createError(403, "Only the guest who created this booking can verify payment");
+    }
+
+    if ((booking.payment?.method || "online") !== "online") {
+      throw createError(409, "This booking uses pay-at-checkout");
+    }
+
     if (!paymentInput.orderId || !paymentInput.paymentId || !paymentInput.signature) {
       throw createError(400, "Missing payment verification details");
     }
@@ -1278,7 +1558,6 @@ app.post(
       signature: String(paymentInput.signature),
       paidAt: new Date(),
     };
-    booking.status = "confirmed";
     await booking.save();
 
     res.json({ ok: true, bookingId: String(booking._id) });
@@ -1427,6 +1706,43 @@ app.patch(
     }
 
     res.redirect(`/bookings/${id}`);
+  })
+);
+
+app.post(
+  "/host/bookings/:id/respond",
+  requireAuth(),
+  asyncHandler(async (req, res) => {
+    const { id } = req.params;
+    const responseInput = req.body.response || {};
+    const decision = String(responseInput.decision || "").trim();
+
+    if (!mongoose.isValidObjectId(id)) {
+      throw createError(404, "Booking not found");
+    }
+
+    if (!["approve", "decline"].includes(decision)) {
+      throw createError(400, "Choose a valid response");
+    }
+
+    const booking = await Booking.findById(id).populate("listing");
+    if (!booking) {
+      throw createError(404, "Booking not found");
+    }
+
+    const currentUser = req.currentUser || res.locals.currentUser || {};
+    if (!isAdminIdentity(currentUser) && !isBookingHost(booking, currentUser)) {
+      throw createError(403, "You do not have permission to moderate this booking");
+    }
+
+    if (booking.status !== "requested") {
+      throw createError(409, "This booking was already reviewed");
+    }
+
+    booking.status = decision === "approve" ? "confirmed" : "cancelled";
+    await booking.save();
+
+    res.redirect("/host/dashboard");
   })
 );
 

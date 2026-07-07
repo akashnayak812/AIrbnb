@@ -1,11 +1,29 @@
 <% layout("layouts/boilerPlate") %>
 
 <section class="container-fluid page-shell content-section confirmation-page">
+  <%
+    const paymentMethod = (booking.payment && booking.payment.method) || "online";
+    const paymentStatus = (booking.payment && booking.payment.status) || "pending";
+    const isCheckoutPayment = paymentMethod === "checkout";
+    const canPayOnline = paymentMethod === "online" && booking.status === "confirmed" && paymentStatus !== "paid" && booking.status !== "cancelled";
+    const waitingForHost = booking.status === "requested";
+    const hostIdentity = (booking.listing && booking.listing.host) || {};
+    const showHostReviewActions = Boolean(
+      currentUser &&
+      booking.status === "requested" &&
+      (
+        (currentUser.uid && hostIdentity.uid && currentUser.uid === hostIdentity.uid) ||
+        (currentUser.email && hostIdentity.email && currentUser.email.toLowerCase() === hostIdentity.email.toLowerCase()) ||
+        (currentUser.phone && hostIdentity.phone && currentUser.phone === hostIdentity.phone)
+      )
+    );
+  %>
+
   <% if (created) { %>
     <div class="success-banner">
-      <p class="eyebrow"><%= booking.payment && booking.payment.status === "paid" ? "Payment complete" : "Booking created" %></p>
-      <h1><%= booking.payment && booking.payment.status === "paid" ? "Your stay is reserved" : "Complete payment to confirm your stay" %></h1>
-      <p><%= booking.payment && booking.payment.status === "paid" ? "The payment is verified and the booking is confirmed." : "Finish the payment to confirm this reservation." %></p>
+      <p class="eyebrow">Booking request sent</p>
+      <h1>Waiting for host approval</h1>
+      <p>The host needs to approve your booking request before it becomes confirmed.</p>
     </div>
   <% } %>
 
@@ -55,12 +73,42 @@
 
       <div class="guest-card">
         <h3>Payment</h3>
-        <p><strong>Status:</strong> <%= booking.payment && booking.payment.status ? booking.payment.status : booking.status %></p>
+        <p><strong>Method:</strong> <%= isCheckoutPayment ? 'Pay at checkout' : 'Pay online' %></p>
+        <p><strong>Status:</strong> <%= paymentStatus %></p>
         <p><strong>Amount:</strong> <%= formatPrice(booking.amounts.total) %></p>
         <% if (booking.payment && booking.payment.paidAt) { %>
           <p><strong>Paid on:</strong> <%= formatDate(booking.payment.paidAt) %></p>
         <% } %>
       </div>
+
+      <% if (waitingForHost) { %>
+        <div class="booking-note mt-2">
+          <p>Your booking is requested. You will see <strong>confirmed</strong> here once the host approves.</p>
+        </div>
+      <% } %>
+
+      <% if (booking.status === "confirmed" && isCheckoutPayment) { %>
+        <div class="booking-note mt-2">
+          <p><strong>Confirmed.</strong> You chose pay at checkout, so no online payment is needed now.</p>
+        </div>
+      <% } %>
+
+      <% if (showHostReviewActions) { %>
+        <div class="guest-card">
+          <h3>Host action</h3>
+          <p>Review this booking request.</p>
+          <div class="d-flex flex-wrap gap-2">
+            <form action="/host/bookings/<%= booking._id %>/respond" method="POST">
+              <input type="hidden" name="response[decision]" value="approve">
+              <button class="btn btn-brand btn-sm" type="submit">Approve request</button>
+            </form>
+            <form action="/host/bookings/<%= booking._id %>/respond" method="POST">
+              <input type="hidden" name="response[decision]" value="decline">
+              <button class="btn btn-outline-dark btn-sm" type="submit">Decline request</button>
+            </form>
+          </div>
+        </div>
+      <% } %>
 
       <div class="action-row">
         <a class="btn btn-outline-dark" href="/trips">All trips</a>
@@ -71,7 +119,7 @@
         <% } %>
       </div>
 
-      <% if (razorpayConfigured && booking.payment && booking.payment.status !== "paid" && booking.status !== "cancelled") { %>
+      <% if (razorpayConfigured && canPayOnline) { %>
         <button
           id="payNowBtn"
           class="btn btn-brand w-100 mt-3"
@@ -85,8 +133,8 @@
         >
           Pay now with Razorpay
         </button>
-        <p id="paymentStatusNote" class="booking-note mt-2">Your booking stays pending until payment is verified.</p>
-      <% } else if (!razorpayConfigured && booking.payment && booking.payment.status !== "paid" && booking.status !== "cancelled") { %>
+        <p id="paymentStatusNote" class="booking-note mt-2">Your booking is confirmed. Complete payment any time before check-in.</p>
+      <% } else if (!razorpayConfigured && paymentMethod === "online" && booking.status === "confirmed" && paymentStatus !== "paid" && booking.status !== "cancelled") { %>
         <div class="booking-note mt-3">
           <p><strong>Payment unavailable.</strong> The Razorpay keys are not configured on this server.</p>
         </div>
@@ -139,7 +187,7 @@
   <% } %>
 </section>
 
-<% if (razorpayConfigured && booking.payment && booking.payment.status !== "paid" && booking.status !== "cancelled") { %>
+<% if (razorpayConfigured && paymentMethod === "online" && booking.status === "confirmed" && paymentStatus !== "paid" && booking.status !== "cancelled") { %>
   <% scripts = `
     <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     <script type="module" src="/js/booking-payment.js"></script>

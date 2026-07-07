@@ -72,8 +72,23 @@
               <h3><a href="/bookings/<%= booking._id %>"><%= booking.guest.name %></a></h3>
               <p><%= booking.listingSnapshot.title %></p>
               <p><%= formatDate(booking.dates.checkIn) %> to <%= formatDate(booking.dates.checkOut) %></p>
+              <p>
+                <%= booking.payment && booking.payment.method === 'checkout' ? 'Pay at checkout' : 'Pay online' %>
+              </p>
             </div>
-            <strong><%= formatPrice(booking.amounts.total) %></strong>
+            <div class="d-flex flex-column align-items-end gap-2">
+              <strong><%= formatPrice(booking.amounts.total) %></strong>
+              <% if (booking.status === 'requested') { %>
+                <form action="/host/bookings/<%= booking._id %>/respond" method="POST" class="d-flex gap-2">
+                  <input type="hidden" name="response[decision]" value="approve">
+                  <button class="btn btn-brand btn-sm" type="submit">Approve</button>
+                </form>
+                <form action="/host/bookings/<%= booking._id %>/respond" method="POST">
+                  <input type="hidden" name="response[decision]" value="decline">
+                  <button class="btn btn-outline-dark btn-sm" type="submit">Decline</button>
+                </form>
+              <% } %>
+            </div>
           </article>
         <% }) %>
       </div>

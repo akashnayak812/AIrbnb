@@ -4,7 +4,7 @@
   const propertyTypes = ["Entire home", "Private room", "Hotel room", "Shared room"];
 %>
 
-<form class="listing-form" action="<%= formAction %>" method="POST">
+<form class="listing-form" action="<%= formAction %>" method="POST" enctype="multipart/form-data">
   <input id="listingHostUid" type="hidden" name="listing[host][uid]" value="<%= listing.host && listing.host.uid ? listing.host.uid : '' %>">
   <input id="listingHostEmail" type="hidden" name="listing[host][email]" value="<%= listing.host && listing.host.email ? listing.host.email : '' %>">
   <input id="listingHostPhone" type="hidden" name="listing[host][phone]" value="<%= listing.host && listing.host.phone ? listing.host.phone : '' %>">
@@ -44,8 +44,8 @@
         <input id="country" type="text" name="listing[country]" value="<%= listing.country || '' %>" required>
       </div>
       <div class="field span-2">
-        <label for="image">Image URL</label>
-        <input id="image" type="url" name="listing[image]" value="<%= getListingImage(listing) %>">
+        <label for="image">Upload image</label>
+        <input id="image" type="file" name="listing[image]" accept="image/*">
       </div>
       <div class="field span-2">
         <label for="description">Description</label>
